@@ -41,7 +41,7 @@ button:hover{border-color:var(--ac)}
 .more>summary::after{content:"▾";transition:transform .2s}
 .more[open]>summary::after{transform:rotate(180deg)}
 .more .facts{margin-top:12px;padding-top:0;border-top:0}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;margin-top:8px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .tl{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;padding:10px 4px;border-radius:14px;background:var(--bg);font-size:.92rem}
 .tl .ti{font-size:2.2rem;line-height:1.1;position:relative}
 .tl .ti small.ar{font-size:.7rem;color:var(--sun);position:absolute;right:-9px;top:-3px}
@@ -150,14 +150,18 @@ const bft=v=>BFT.filter(x=>v>=x).length;
 function todayBox(dl,c){
   const [e,t]=wc(dcode(dl,1)),w=dl.wind_speed_10m_max[1];
   const wd=dl.wind_direction_10m_dominant&&dl.wind_direction_10m_dominant[1]!=null?dl.wind_direction_10m_dominant[1]:c.wind_direction_10m;
-  const rn=dl.precipitation_sum[1]||0,pp=dl.precipitation_probability_max[1]??0;
+  const gu=dl.wind_gusts_10m_max&&dl.wind_gusts_10m_max[1],rn=dl.precipitation_sum[1]||0,pp=dl.precipitation_probability_max[1]??0;
   const tile=(ic,v,sub,lab)=>`<div class="tl" title="${lab}" aria-label="${lab}: ${v}${sub?", "+sub:""}"><span class="ti">${ic}</span><b>${v}</b>${sub?`<span class="mu">${sub}</span>`:""}</div>`;
   return `<div class="mu small" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--ln)">Heute</div><div class="tiles">`
     +tile(e,"","",`Wetter heute: ${t}`).replace("<b></b>","")
     +tile("🌡️<small class=\"ar\">▲</small>",t0(dl.temperature_2m_max[1]),"","Höchstwert")
     +tile("🌡️<small class=\"ar dn\">▼</small>",t0(dl.temperature_2m_min[1]),"","Tiefstwert")
-    +tile("💧",fx(rn)+" mm",pp+" %","Regenmenge und Regenwahrscheinlichkeit")
-    +tile(`<span class="wa" style="transform:rotate(${Math.round(wd)}deg)">↓</span>`,"bis "+Math.round(w)+" km/h","aus "+dir(wd),"Wind")
+    +tile("☔",fx(rn)+" mm",pp+" %","Regenmenge und Regenwahrscheinlichkeit")
+    +tile(`<span class="wa" style="transform:rotate(${Math.round(wd)}deg)">↓</span>`,"bis "+Math.round(w)+" km/h","aus "+dir(wd)+(gu?" · Böen "+Math.round(gu):""),"Wind")
+    +tile("💧",c.relative_humidity_2m+" %","","Luftfeuchte")
+    +tile("🌅",hm(dl.sunrise[1]),"Uhr","Sonnenaufgang")
+    +tile("🌇",hm(dl.sunset[1]),"Uhr","Sonnenuntergang")
+    +tile("🕶️",String(Math.round(dl.uv_index_max[1])),"UV-Index","UV-Index (Tagesmaximum)")
     +`</div>`;
 }
 const dir=d=>["N","NO","O","SO","S","SW","W","NW"][Math.round(d/45)%8];
@@ -328,17 +332,17 @@ const rainCode=c=>(c>=51&&c<=67)||(c>=80&&c<=82)||c>=95;
 function warns(n){
   const dl=cache.daily,w=[],code=dl.weather_code[n],lo=dl.temperature_2m_min[n],rain=dl.precipitation_sum[n]||0,pp=dl.precipitation_probability_max[n]??0,snow=dl.snowfall_sum[n]||0;
   const wm=dl.wind_speed_10m_max[n]||0,gm=(dl.wind_gusts_10m_max&&dl.wind_gusts_10m_max[n])||0;
-  if(gm>=50||wm>=39)w.push(["💨",`${gm>=90?"Schwere Sturmböen":gm>=65?"Sturmböen":gm>=50?"Windböen":"Starker Wind"}: Wind bis ${Math.round(wm)} km/h, Böen bis ${Math.round(gm)} km/h`,gm>=65||wm>=62]);
-  if(code>=95)w.push(["⛈️","Gewitter erwartet",1]);
-  if(FZ.includes(code)||(lo<=0&&(rain>0.1||code==45||code==48)))w.push(["🧊","Glättegefahr durch Frost oder gefrierenden Niederschlag",1]);
-  if(SN.includes(code)||snow>0.2)w.push(["🌨️","Schnee erwartet"+(snow>0.2?` (${fx(snow)} cm)`:"")]);
+  if(gm>=50||wm>=39)w.push(["💨",`${gm>=90?"Schwere Sturmböen":gm>=65?"Sturmböen":gm>=50?"Windböen":"Starker Wind"}: Wind bis ${Math.round(wm)} km/h, Böen bis ${Math.round(gm)} km/h`,gm>=65||wm>=62,gm>=50?`Windböen bis ${Math.round(gm)} km/h`:`starker Wind bis ${Math.round(wm)} km/h`]);
+  if(code>=95)w.push(["⛈️","Gewitter erwartet",1,"Gewitter"]);
+  if(FZ.includes(code)||(lo<=0&&(rain>0.1||code==45||code==48)))w.push(["🧊","Glättegefahr durch Frost oder gefrierenden Niederschlag",1,"Glättegefahr"]);
+  if(SN.includes(code)||snow>0.2)w.push(["🌨️","Schnee erwartet"+(snow>0.2?` (${fx(snow)} cm)`:""),0,"Schnee"]);
   if(!SN.includes(code)){
     const hp=cache.hourly.precipitation.slice(24*n,24*n+24).map(v=>v||0),rh=hp.filter(v=>v>=0.1).length,mx=Math.max(...hp);
-    if(rh>=6&&rain>=3)w.push(["🌧️",`Regentag: anhaltender Regen, ${fx(rain)} mm in etwa ${rh} Stunden`]);
-    if(mx>=3)w.push(["🌦️",`Schauer: kräftiger Regen, bis zu ${fx(mx)} mm pro Stunde`]);
+    if(rh>=6&&rain>=3)w.push(["🌧️",`Regentag: anhaltender Regen, ${fx(rain)} mm in etwa ${rh} Stunden`,0,`Regentag (${fx(rain)} mm)`]);
+    if(mx>=3)w.push(["🌦️",`Schauer: kräftiger Regen, bis zu ${fx(mx)} mm pro Stunde`,0,"Schauer"]);
   }
-  if(lo<0)w.push(["🥶",`Temperatur sinkt unter 0 °C (Tiefstwert ${Math.round(lo)} °C)`,1]);
-  const po=pollen[dl.time[n]];if(po)w.push(["🤧","Erhöhter Pollenflug: "+Object.keys(po).join(", ")]);
+  if(lo<0)w.push(["🥶",`Temperatur sinkt unter 0 °C (Tiefstwert ${Math.round(lo)} °C)`,1,`Frost (Tiefstwert ${Math.round(lo)} °C)`]);
+  const po=pollen[dl.time[n]];if(po)w.push(["🤧","Erhöhter Pollenflug: "+Object.keys(po).join(", "),0,"erhöhter Pollenflug"]);
   return w;
 }
 const wHtml=a=>a.length?`<div class="warn">${a.map(x=>`<div class="w${x[2]?" hi":""}"><span>${x[0]}</span><span>${x[1]}</span></div>`).join("")}</div>`:"";
@@ -400,20 +404,18 @@ function render(){
     return `<details class="day"><summary><span>${n==1?"Heute":day(t,{weekday:"short",day:"numeric",month:"numeric"})}${ww.length?" ⚠️":""}</span><span class="ic">${e}</span><div><div class="bar"><i style="left:${a}%;right:${100-b}%"></i></div><div class="rng"><span>${tt}</span><span>${pp} % Regen</span></div></div><b style="font-weight:500;text-align:right">${t0(lo)} / ${t0(hi)}</b></summary>
     <div class="dbody">${wHtml(ww)}<div class="facts"><div><span>Niederschlag</span>${fx(dl.precipitation_sum[n])} mm</div><div><span>Wind bis</span>${Math.round(dl.wind_speed_10m_max[n])} km/h</div><div><span>Böen bis</span>${Math.round(dl.wind_gusts_10m_max[n])} km/h</div><div><span>UV-Index</span>${Math.round(dl.uv_index_max[n])}</div><div><span>Sonne</span>${hm(dl.sunrise[n])} bis ${hm(dl.sunset[n])} Uhr</div></div></div></details>`}).join("");
   const w1=warns(1),w2=warns(2);
-  const banner=(w1.length||w2.length)?(w1.length?`<div class="mu" style="margin:14px 2px -6px">Heute</div>${wHtml(w1)}`:"")+(w2.length?`<div class="mu" style="margin:14px 2px -6px">Morgen</div>${wHtml(w2)}`:""):`<p class="mu" style="margin:14px 2px 0;font-size:.8rem">Keine Warnungen für heute und morgen. Geprüft auf Regen, Glätte, Gewitter, Schnee, Frost, starken Wind und Pollenflug.</p>`;
+  const sentence=(lab,w)=>{
+    if(!w.length)return `<div class="mu" style="margin:8px 2px 0;font-size:.85rem">${lab}: keine Warnungen.</div>`;
+    const t=w.map(x=>x[3]||x[1]),txt=t.length>1?t.slice(0,-1).join(", ")+" und "+t[t.length-1]:t[0];
+    return `<div class="warn" style="margin-top:8px"><div class="w${w.some(x=>x[2])?" hi":""}"><span>${w.map(x=>x[0]).join("")}</span><span><b style="font-weight:600">${lab}:</b> ${txt} erwartet.</span></div></div>`;
+  };
+  const banner=(w1.length||w2.length)?`<div style="margin-top:6px">${sentence("Heute",w1)}${sentence("Morgen",w2)}</div>`:`<p class="mu" style="margin:14px 2px 0;font-size:.8rem">Keine Warnungen für heute und morgen. Geprüft auf Regen, Glätte, Gewitter, Schnee, Frost, starken Wind und Pollenflug.</p>`;
   $("#app").innerHTML=`
   <section class="hero"><h1><span>${esc(place.name)}<br><span class="mu" style="font-size:.85rem">${esc(place.sub||"")}</span></span>
     <span class="actions"><button id="fav">${isFav()?"★ Favorit":"☆ Merken"}</button>${isFav()&&pid(place)!=def?`<button id="def">Als Standard</button>`:""}</span></h1>
     <div class="temp"><div><b>${t0(c.temperature_2m)}</b><div class="fl">gefühlt: ${t0(c.apparent_temperature)}</div></div><span class="big" role="img" aria-label="${tx}" title="${tx}">${em}</span></div>
     ${todayBox(dl,c)}
-    <details class="more" id="more" ${openFacts?"open":""}><summary>Wind, Böen, Luftfeuchte, UV-Index, Sonne</summary><div class="facts">
-      <div><span>Wind</span>${Math.round(c.wind_speed_10m)} km/h aus ${dir(c.wind_direction_10m)}</div>
-      <div><span>Böen</span>${Math.round(c.wind_gusts_10m)} km/h</div>
-      <div><span>Luftfeuchte</span>${c.relative_humidity_2m} %</div>
-      <div><span>UV-Index (max.)</span>${Math.round(dl.uv_index_max[1])}</div>
-      <div><span>Sonnenaufgang</span>${hm(dl.sunrise[1])} Uhr</div>
-      <div><span>Sonnenuntergang</span>${hm(dl.sunset[1])} Uhr</div>
-    </div></details></section>
+</section>
   ${banner}
   ${chartsBox(rain15,c.time,h,idx)}
   <h2>Nächste 3 Tage</h2><div class="row d3">${d3}</div>
@@ -421,7 +423,6 @@ function render(){
   <details class="sec" id="sec14" ${open14?"open":""}><summary>14-Tage-Vorhersage</summary>${d14}</details>
   <section class="foot"><h2>Icon-Legende</h2>${legend}</section>`;
   $("#sec14").addEventListener("toggle",e=>{open14=e.target.open});
-  const mo=$("#more");if(mo)mo.addEventListener("toggle",e=>{openFacts=e.target.open});
   const sc=$("#secCharts");if(sc)sc.addEventListener("toggle",e=>{openCharts=e.target.open});
   document.querySelectorAll(".dbtn").forEach(b=>b.onclick=()=>{const n=+b.dataset.n;selDay=selDay===n?null:n;showDay()});
   showDay();
